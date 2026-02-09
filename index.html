@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeLab AI - تجربة الأزرار</title>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/theme/dracula.min.css">
+
+<style>
+body { margin:0; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg,#0b1e42,#112a55); color:#fff; height:100vh; display:flex; flex-direction:column; }
+header.app-header { display:flex; justify-content:space-between; align-items:center; padding:5px 15px; background: linear-gradient(135deg,#122955,#1a2f5a,#0072ff); box-shadow:0 2px 5px rgba(0,0,0,0.3);}
+.logo-container{display:flex; align-items:center; gap:15px;}
+.logo{font-weight:bold; font-size:1.5rem; background:linear-gradient(45deg,#00c6ff,#0072ff); -webkit-background-clip:text; -webkit-text-fill-color:transparent; text-shadow:1px 1px 2px rgba(0,0,0,0.5); display:inline-block; transition:0.3s;}
+.logo::before{content:"🖥️ "; margin-right:5px;}
+.controls button {background:linear-gradient(90deg,#00c6ff,#0072ff); color:#fff; font-weight:bold; margin-left:5px; border-radius:5px; padding:5px 10px; cursor:pointer; transition:0.3s;}
+.controls button:hover{transform:scale(1.05); background:#00ffcc; color:#000;}
+main.workspace{display:flex; flex:1; flex-direction:column; overflow:hidden;}
+.editor-preview-container{display:flex; flex-direction:column; flex:1;}
+.editor-panel{flex:0 0 25%; display:flex; flex-direction:column; margin:5px; background:linear-gradient(135deg,#0b1e42,#0f2248); border-radius:8px;}
+.editor-panel .panel-header{padding:5px 10px; font-weight:bold;}
+.editor-panel .panel-body{flex:1; padding:5px;}
+.preview-panel{flex:0 0 75%; display:flex; flex-direction:column; margin:5px; background:linear-gradient(135deg,#0b1e42,#0f2248); border-radius:8px;}
+.preview-panel .panel-header{padding:5px 10px; font-weight:bold;}
+.preview-panel #preview{width:100%; height:100%; border:none; border-radius:5px;}
+.console-panel{height:120px;background:linear-gradient(135deg,#122955,#0b1e42); margin:5px; border-radius:8px;}
+.console-panel pre{margin:0; font-family:monospace; font-size:0.9rem; overflow-x:auto; padding:5px;}
+.status-bar{display:flex; justify-content:space-between; padding:3px 10px; background:linear-gradient(90deg,#1a2f5a,#112a55);}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="logo-container">
+    <div class="logo">CodeLab AI</div>
+  </div>
+  <div class="controls">
+    <select id="languageSelect">
+      <option value="htmlmixed">HTML</option>
+      <option value="css">CSS</option>
+      <option value="javascript">JS</option>
+      <option value="python">Python</option>
+      <option value="java">Java</option>
+      <option value="cpp">C++</option>
+      <option value="ruby">Ruby</option>
+      <option value="php">PHP</option>
+      <option value="json">JSON</option>
+      <option value="sql">SQL</option>
+      <option value="markdown">Markdown</option>
+      <option value="swift">Swift</option>
+      <option value="go">Go</option>
+      <option value="kotlin">Kotlin</option>
+    </select>
+    <button id="runBtn">▶ تشغيل</button>
+    <button id="newTabBtn">📝 ملف جديد</button>
+    <button id="analyzeBtn">🧠 تحليل</button>
+    <button id="clearBtn">🗑️ مسح</button>
+  </div>
+</header>
+
+<main class="workspace">
+  <div class="editor-preview-container">
+    <div class="editor-panel">
+      <div class="panel-header">المحرر</div>
+      <div class="panel-body">
+        <textarea id="code"></textarea>
+      </div>
+    </div>
+    <div class="preview-panel">
+      <div class="panel-header">المعاينة</div>
+      <iframe id="preview"></iframe>
+    </div>
+  </div>
+</main>
+
+<div class="console-panel">
+  <pre id="consoleOutput">&gt; جاهز للتجربة...</pre>
+</div>
+
+<div class="status-bar">
+  <span>اللغة: <strong id="statusLanguage">HTML</strong></span>
+  <span>عدد الأسطر: <strong id="statusLines">1</strong></span>
+  <span>الحالة: <strong id="statusState">جاهز</strong></span>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/htmlmixed/htmlmixed.min.js"></script>
+
+<!-- اضافات لغات برمجية -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/clike/clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/ruby/ruby.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/php/php.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/sql/sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/markdown/markdown.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/swift/swift.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/go/go.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/kotlin/kotlin.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/json/json.min.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/addon/edit/closetag.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/addon/edit/closebrackets.min.js"></script>
+
+<script>
+/* ========== AI CONFIG ========== */
+/* ضع مفتاح Gemini هنا يدوياً */
+const AI_CONFIG = {
+  gemini: {
+    apiKey: "", // <-- ضع مفتاح Gemini هنا
+    endpoint: "https://generativelanguage.googleapis.com/v1beta2/models/text-bison-001:generateText"
+  }
+};
+/* ================================ */
+
+let editor = CodeMirror.fromTextArea(document.getElementById('code'), {
+  mode:'htmlmixed', theme:'dracula', lineNumbers:true,
+  autoCloseTags:true, autoCloseBrackets:true
+});
+
+const preview = document.getElementById('preview');
+const consoleOutput = document.getElementById('consoleOutput');
+const languageSelect = document.getElementById('languageSelect');
+const statusLines = document.getElementById('statusLines');
+
+// تشغيل الكود
+document.getElementById('runBtn').addEventListener('click', ()=>{
+  const code = editor.getValue();
+  const lang = languageSelect.value;
+  if(lang==='htmlmixed') preview.srcdoc = code;
+  else if(lang==='css') preview.srcdoc = `<style>${code}</style>`;
+  else if(lang==='javascript') preview.srcdoc = `<script>${code}<\/script>`;
+  else preview.srcdoc = code; // لغات أخرى
+  consoleOutput.textContent='> تم تشغيل الكود!';
+  saveToAIStorage(code);
+});
+
+// مسح الكود
+document.getElementById('clearBtn').addEventListener('click', ()=>{
+  editor.setValue('');
+  consoleOutput.textContent='> تم مسح الكود!';
+});
+
+// فتح تاب جديد
+document.getElementById('newTabBtn').addEventListener('click', ()=>{
+  editor.setValue('');
+  consoleOutput.textContent='> تاب جديد مفتوح!';
+});
+
+// تحليل AI عبر Gemini
+async function analyzeWithGemini(code) {
+  if(!AI_CONFIG.gemini.apiKey){
+    consoleOutput.textContent = "> ضع مفتاح Gemini أولاً في AI_CONFIG!";
+    return;
+  }
+  consoleOutput.textContent = "> جاري التحليل بواسطة Gemini...";
+  try {
+    const response = await fetch(AI_CONFIG.gemini.endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + AI_CONFIG.gemini.apiKey
+      },
+      body: JSON.stringify({
+        prompt: "حلل هذا الكود واعط اقتراحات تحسين: \n" + code,
+        temperature: 0.3,
+        maxOutputTokens: 500
+      })
+    });
+
+    const data = await response.json();
+    if(data.candidates && data.candidates.length>0){
+      consoleOutput.textContent = "> اقتراحات Gemini:\n" + data.candidates[0].content;
+    } else {
+      consoleOutput.textContent = "> لم يتم الحصول على اقتراحات.";
+    }
+  } catch(err) {
+    consoleOutput.textContent = "> حدث خطأ أثناء الاتصال بـ Gemini: " + err.message;
+  }
+}
+
+document.getElementById('analyzeBtn').addEventListener('click', ()=>{
+  const code = editor.getValue();
+  analyzeWithGemini(code);
+});
+
+// تتبع عدد الأسطر
+editor.on('change', ()=>{
+  statusLines.textContent = editor.lineCount();
+});
+
+// AI Learning
+function saveToAIStorage(code){
+  let aiData = JSON.parse(localStorage.getItem('aiData')||'[]');
+  aiData.push({code,date:new Date().toISOString()});
+  if(aiData.length>100) aiData.shift();
+  localStorage.setItem('aiData',JSON.stringify(aiData));
+}
+</script>
+
+</body>
+</html>
